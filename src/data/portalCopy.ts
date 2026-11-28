@@ -153,6 +153,9 @@ export const portalCopy = {
   auth: {
     /** Shown at login, and after the middleware ends a banned session. */
     accountBanned: "该账号已被封禁，如需解封请联系她行志愿者。",
+    /** Shown when an emailed link is expired, already used, or opened in another browser. */
+    linkInvalid:
+      "该邮件链接已过期或已被使用（邮件链接只能使用一次，且需在发起申请的同一浏览器中打开）。请重新申请，并使用最新邮件中的链接。",
   },
   nav: {
     home: "首页",
