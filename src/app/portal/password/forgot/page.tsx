@@ -24,8 +24,15 @@ export default function ForgotPasswordPage() {
   React.useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const hash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
-    if (params.get("error") === "link_invalid" || hash.get("error_code")) {
+    const hashCode = hash.get("error_code");
+    if (
+      params.get("error") === "link_invalid" ||
+      hashCode === "otp_expired" ||
+      hashCode === "access_denied"
+    ) {
       setError(portalCopy.auth.linkInvalid);
+    } else if (hashCode) {
+      setError(portalCopy.auth.linkError);
     }
   }, []);
 

@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import type { EmailOtpType } from "@supabase/supabase-js";
 import { createClient } from "@/lib/supabase/server";
+import { safePortalNextPath } from "@/lib/portal/safeNextPath";
 
 const EMAIL_OTP_TYPES: EmailOtpType[] = [
   "recovery",
@@ -11,39 +12,53 @@ const EMAIL_OTP_TYPES: EmailOtpType[] = [
   "email_change",
 ];
 
-function safeNextPath(value: string | null, fallback = "/portal") {
-  return value?.startsWith("/") &&
-    !value.startsWith("//") &&
-    !value.includes("\\")
-    ? value
-    : fallback;
+/** Where each token-hash link type goes when the link carries no `next`. */
+function tokenHashFallback(type: EmailOtpType) {
+  switch (type) {
+    case "recovery":
+      return "/portal/password/update";
+    case "invite":
+    case "signup":
+      return "/portal/password/setup";
+    default:
+      return "/portal";
+  }
 }
 
 export async function GET(request: NextRequest) {
   const url = new URL(request.url);
   const code = url.searchParams.get("code");
   const tokenHash = url.searchParams.get("token_hash");
-  const otpType = url.searchParams.get("type") as EmailOtpType | null;
+  const rawType = url.searchParams.get("type");
+  const otpType = EMAIL_OTP_TYPES.includes(rawType as EmailOtpType)
+    ? (rawType as EmailOtpType)
+    : null;
   const next = url.searchParams.get("next");
   const isPasswordReset =
-    otpType === "recovery" ||
+    rawType === "recovery" ||
     (next?.startsWith("/portal/password/update") ?? false);
+
+  const redirectTo = (fallback: string) =>
+    NextResponse.redirect(
+      new URL(safePortalNextPath(next, url.origin, fallback), url.origin),
+    );
 
   // Token-hash links (see the Supabase email templates) do not depend on the
   // PKCE verifier cookie, so they also work when the link is opened in a
   // different browser or in-app webview than the one that requested it.
-  if (tokenHash && otpType && EMAIL_OTP_TYPES.includes(otpType)) {
-    const supabase = await createClient();
-    const { error } = await supabase.auth.verifyOtp({
-      token_hash: tokenHash,
-      type: otpType,
-    });
+  if (tokenHash) {
+    if (otpType) {
+      const supabase = await createClient();
+      const { error } = await supabase.auth.verifyOtp({
+        token_hash: tokenHash,
+        type: otpType,
+      });
 
-    if (!error) {
-      const fallback =
-        otpType === "recovery" ? "/portal/password/update" : "/portal";
-      return NextResponse.redirect(
-        new URL(safeNextPath(next, fallback), url.origin),
+      if (!error) return redirectTo(tokenHashFallback(otpType));
+    } else {
+      // A broken email template is otherwise silent. Never log the token.
+      console.warn(
+        `[auth/callback] token_hash link with missing or unknown type: ${JSON.stringify(rawType)}`,
       );
     }
   }
@@ -52,17 +67,7 @@ export async function GET(request: NextRequest) {
     const supabase = await createClient();
     const { error } = await supabase.auth.exchangeCodeForSession(code);
 
-    if (!error) {
-      const destination = new URL(
-        safeNextPath(url.searchParams.get("next"), "/portal/password/setup"),
-        url.origin,
-      );
-      return NextResponse.redirect(
-        destination.origin === url.origin
-          ? destination
-          : new URL("/portal", url.origin),
-      );
-    }
+    if (!error) return redirectTo("/portal/password/setup");
   }
 
   // Expired / already-used / cross-browser links all end up here. A reset link

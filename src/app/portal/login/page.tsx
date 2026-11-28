@@ -29,7 +29,7 @@ export default function PortalLoginPage() {
     const reason = params.get("reason");
     if (reason === "banned") setError(portalCopy.auth.accountBanned);
     else if (params.get("error") === "auth_callback") {
-      setError(portalCopy.auth.linkInvalid);
+      setError(portalCopy.auth.callbackFailed);
     }
   }, []);
 

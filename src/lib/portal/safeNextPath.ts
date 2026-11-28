@@ -1,9 +1,13 @@
 const FALLBACK_PATH = "/portal";
 
 /** Keep post-login navigation inside the member portal on this origin. */
-export function safePortalNextPath(value: string | null, origin: string): string {
+export function safePortalNextPath(
+  value: string | null,
+  origin: string,
+  fallback: string = FALLBACK_PATH,
+): string {
   if (!value?.startsWith("/") || value.startsWith("//") || value.includes("\\")) {
-    return FALLBACK_PATH;
+    return fallback;
   }
 
   try {
@@ -13,11 +17,11 @@ export function safePortalNextPath(value: string | null, origin: string): string
       (destination.pathname !== "/portal" &&
         !destination.pathname.startsWith("/portal/"))
     ) {
-      return FALLBACK_PATH;
+      return fallback;
     }
 
     return `${destination.pathname}${destination.search}${destination.hash}`;
   } catch {
-    return FALLBACK_PATH;
+    return fallback;
   }
 }
