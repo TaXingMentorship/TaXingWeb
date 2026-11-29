@@ -11,6 +11,7 @@ import Stack from "@mui/material/Stack";
 import TextField from "@mui/material/TextField";
 import Typography from "@mui/material/Typography";
 import { createClient } from "@/lib/supabase/client";
+import { portalCopy } from "@/data/portalCopy";
 
 export default function ForgotPasswordPage() {
   const supabase = React.useMemo(() => createClient(), []);
@@ -18,6 +19,22 @@ export default function ForgotPasswordPage() {
   const [submitting, setSubmitting] = React.useState(false);
   const [sent, setSent] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+
+  // The callback sends an expired / already-used reset link back here.
+  React.useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const hash = new URLSearchParams(window.location.hash.replace(/^#/, ""));
+    const hashCode = hash.get("error_code");
+    if (
+      params.get("error") === "link_invalid" ||
+      hashCode === "otp_expired" ||
+      hashCode === "access_denied"
+    ) {
+      setError(portalCopy.auth.linkInvalid);
+    } else if (hashCode) {
+      setError(portalCopy.auth.linkError);
+    }
+  }, []);
 
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();

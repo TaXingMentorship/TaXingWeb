@@ -18,8 +18,11 @@ export async function middleware(request: NextRequest) {
   let response = NextResponse.next({ request });
 
   if (request.nextUrl.pathname === "/") {
-    const code = request.nextUrl.searchParams.get("code");
-    if (!code) return response;
+    // Email links that land on the site root still go through the callback.
+    const { searchParams } = request.nextUrl;
+    if (!searchParams.has("code") && !searchParams.has("token_hash")) {
+      return response;
+    }
 
     const callbackUrl = request.nextUrl.clone();
     callbackUrl.pathname = "/portal/auth/callback";

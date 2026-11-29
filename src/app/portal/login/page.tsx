@@ -25,8 +25,12 @@ export default function PortalLoginPage() {
 
   // The middleware sends a banned session here with ?reason=banned.
   React.useEffect(() => {
-    const reason = new URLSearchParams(window.location.search).get("reason");
+    const params = new URLSearchParams(window.location.search);
+    const reason = params.get("reason");
     if (reason === "banned") setError(portalCopy.auth.accountBanned);
+    else if (params.get("error") === "auth_callback") {
+      setError(portalCopy.auth.callbackFailed);
+    }
   }, []);
 
   const nextPath = React.useCallback(
