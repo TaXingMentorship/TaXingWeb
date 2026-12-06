@@ -50,6 +50,21 @@ function throwQueryError(operation: string, error: SupabaseError | null): void {
   if (error) throw new Error(`${operation}失败：${error.message}`);
 }
 
+async function readAllProgressRows<T>(
+  readPage: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: SupabaseError | null }>,
+  operation: string,
+): Promise<T[]> {
+  const rows: T[] = [];
+  const pageSize = 1000;
+  for (let from = 0; ; from += pageSize) {
+    const { data, error } = await readPage(from, from + pageSize - 1);
+    throwQueryError(operation, error);
+    const page = data ?? [];
+    rows.push(...page);
+    if (page.length < pageSize) return rows;
+  }
+}
+
 async function adminJson<T>(
   endpoint: string,
   method: "POST" | "PATCH" | "DELETE",
@@ -771,11 +786,11 @@ export async function listSessions(filter?: {
   if (filter?.mentorId) query = query.eq("mentor_id", filter.mentorId);
   if (filter?.menteeId) query = query.eq("mentee_id", filter.menteeId);
 
-  const { data, error } = await query.order("session_date", {
-    ascending: false,
-  });
-  throwQueryError("读取活动记录", error);
-  return (data ?? []) as SessionLog[];
+  const ordered = query.order("session_date", { ascending: false }).order("id");
+  return readAllProgressRows<SessionLog>(
+    (from, to) => ordered.range(from, to),
+    "读取活动记录",
+  );
 }
 
 export async function logSession(input: {
@@ -836,9 +851,11 @@ export async function listParticipation(filter?: {
   if (filter?.cohortId) query = query.eq("cohort_id", filter.cohortId);
   if (filter?.menteeId) query = query.eq("mentee_id", filter.menteeId);
 
-  const { data, error } = await query.order("created_at", { ascending: false });
-  throwQueryError("读取参与记录", error);
-  return (data ?? []) as ParticipationRecord[];
+  const ordered = query.order("created_at", { ascending: false }).order("id");
+  return readAllProgressRows<ParticipationRecord>(
+    (from, to) => ordered.range(from, to),
+    "读取参与记录",
+  );
 }
 
 export async function createParticipation(input: {
@@ -903,6 +920,29 @@ export async function canManageSeasonProgress(cohortId: string): Promise<boolean
   });
   throwQueryError("验证进度管理权限", error);
   return data === true;
+}
+
+/** Export is restricted to admins and group leads of the selected season. */
+export async function canExportSeasonProgress(cohortId: string): Promise<boolean> {
+  const { data, error } = await createClient().rpc("can_export_season_progress", {
+    p_cohort_id: cohortId,
+  });
+  throwQueryError("验证进度导出权限", error);
+  return data === true;
+}
+
+export async function exportSeasonProgress(cohortId: string): Promise<string> {
+  const response = await fetch(`/api/admin/sessions/export?cohortId=${encodeURIComponent(cohortId)}`, {
+    credentials: "same-origin",
+    cache: "no-store",
+  });
+  if (!response.ok) {
+    const payload: unknown = await response.json().catch(() => null);
+    const message = payload && typeof payload === "object" && "error" in payload &&
+      typeof payload.error === "string" ? payload.error : `${response.status} ${response.statusText}`;
+    throw new Error(`导出进度记录失败：${message}`);
+  }
+  return response.text();
 }
 
 /** A progress manager renames a mentee's activity record. */

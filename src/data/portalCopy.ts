@@ -1256,6 +1256,26 @@ export const portalCopy = {
     displayedRows: (from: number, to: number, count: number) =>
       `${from}–${to} / ${count}`,
   },
+  progressExport: {
+    button: "导出本期全部记录 CSV",
+    exporting: "正在导出…",
+    hint: "导出所选项目的全部交流和学员活动记录，不受当前筛选或分页影响。仅本期负责人和管理员可用。",
+    failed: "导出进度记录失败，请稍后重试。",
+    participation: "活动参与",
+    fields: {
+      cohort: "项目",
+      id: "记录 ID",
+      type: "类型",
+      date: "日期（活动参与按 UTC 提交日期）",
+      mentor: "导师",
+      mentee: "学员",
+      eventName: "活动名称",
+      notes: "备注",
+      screenshot: "截图文件名",
+      submittedBy: "提交人",
+      createdAt: "提交时间（UTC）",
+    },
+  },
   progressFilters: {
     sessionSearch: "导师 / 学员 / 备注",
     recordSearch: "学员 / 活动名称",
@@ -1298,6 +1318,8 @@ export const portalCopy = {
     shotHint: "JPEG、PNG 或 WebP，最大 5 MB",
     recordsTitle: (count: string) => `学员活动记录（${count}）`,
     recordsIntro: "学员提交的活动参与记录。管理员、各组负责人和人事组志愿者可以修改或删除。",
+    recordsReadOnlyIntro: "本期学员提交的全部活动参与记录。志愿者可以查看记录和截图，不能修改或删除。",
+    loadingRecords: "正在加载活动记录…",
     noRecords: "还没有学员提交活动记录。",
     counted: (shown: number, total: number) =>
       shown === total ? `${total}` : `${shown} / ${total}`,

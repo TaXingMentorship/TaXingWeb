@@ -252,6 +252,35 @@ A mentor's answer group (`mentor_group_members`, 0028) is shown read-only on 我
 
 **Progress managers (migration `0058`):** On 进度跟踪 (`/portal/admin/sessions`), a season's *progress managers* — admins, any group lead (`is_lead`) of **that** season, and 人事组 members of that season (`can_manage_season_progress(cohort_id)`; blacklisted callers refused) — may edit and delete every `sessions_log` row and every mentee `participation_records` row of the season. Unlike `0057` this is per-season, not current-season-only. Session-log writes go through `/api/admin/sessions` (PATCH/DELETE check the function; a mentor who is not a manager still edits only rows where they are the mentor, as themselves). Managers rename/delete activity records through `/api/admin/participation`; they cannot replace a screenshot. `0058` widens only reads: `participation_select` and the `participation` storage select policy (`can_manage_participation_object(name)`). Mentees edit their own activity records (name and screenshot) through the browser client under the existing `participation_modify_own` policy. Ordinary volunteers keep read + add only. Apply `0058` before deploying the frontend.
 
+**Progress reads and CSV export (`0060`):** Apply `0060_progress_reads_and_export.sql`
+in production and preview before deploying. Volunteers linked to the selected
+season's roster can read all its session logs and pairings (`0048`); `0060`
+adds these reads again under separate policy names to cover environments where
+`0048` was skipped. It also allows reading all mentee activity submissions and referenced
+participation screenshots. Ordinary volunteers get no new edit/delete rights.
+Participant personas retain their own-record views.
+
+The CSV button exports **all** session logs (mentorship and gratitude) and
+activity submissions for the selected season, regardless of UI filters or
+pagination. Export is restricted to admins and `is_lead` volunteers **of that
+season**; non-lead HR members may edit progress but cannot export. The
+authenticated-only `can_export_season_progress` and `export_season_progress`
+RPCs check the real account and reject blacklisted callers. The latter returns
+one scalar JSON snapshot, avoiding PostgREST row caps; `/api/admin/sessions/export`
+uses the request-scoped client, never a service-role bypass. CSV includes
+participant/invite names, record IDs, type, date, activity/notes, screenshot
+filename, submitter and UTC submission time, but no contacts, internal roster
+notes, storage paths or signed URLs. Chinese CSV uses UTF-8 BOM, CRLF and the
+existing formula-safe cell escaping.
+
+Verify with distinct real accounts: ordinary season volunteers see submissions
+but no editing/export controls; mentors/mentees retain their existing views;
+season leads and admins export both record kinds, including unactivated invite
+pairings and more than 1,000 records; another season's lead and non-lead HR
+members receive 403 from the export endpoint and cannot call the export RPC.
+Check filters/paging do not reduce the CSV, season changes recheck permissions,
+and existing progress-manager and participant edit/delete behavior is unchanged.
+
 **Screenshot paths (migration `0059`):** a `participation_records.screenshot_path` must be null or sit in the mentee's own folder (`<mentee_id>/…`, which is what `uploadParticipationScreenshot` writes) — enforced in `participation_insert_self` / `participation_modify_own`, and `can_manage_participation_object` only honours such paths, so a mentee cannot point a record at someone else's object. `0059` also restores the `is_mentee()` gate on reading your own folder. The manager DELETE in `/api/admin/participation` deletes the row first and then removes the screenshot (best-effort, own-folder paths only); a missing record and a forbidden one both return 403. Run the check query in the header of `0059` first, then apply `0059` before deploying the frontend.
 
 `src/types/portal.ts` mirrors the database row shapes and is the contract between migrations, `store.ts` and the UI — change it in step with the migration.
