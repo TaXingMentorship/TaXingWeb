@@ -5,7 +5,7 @@
 // What is deliberately NOT here: email, wechat_number and admin_notes. The file
 // is handed to mentees, so contact details never enter it (mentees have the
 // portal for that).
-import type { Profile } from "../../types/portal";
+import type { Profile, ProgressExport, SessionType } from "../../types/portal";
 import type { portalCopy } from "../../data/portalCopy";
 
 export type ExportCopy = typeof portalCopy.directoryExport;
@@ -97,4 +97,29 @@ export function namesFileName(season: string, label: string, exportedOn: string)
   const safe = (t: string) => t.replace(/[\\/:*?"<>|\s]+/g, "");
   const parts = ["名单", safe(season), safe(label)].filter(Boolean);
   return `${parts.join("-")}-${exportedOn.replace(/-/g, "")}.csv`;
+}
+
+/** All progress records from an authorized season snapshot, without UI filters. */
+export function buildProgressCsv(
+  snapshot: ProgressExport,
+  copy: typeof portalCopy.progressExport,
+  labels: Record<SessionType, string>,
+): string {
+  const f = copy.fields;
+  const header = [
+    f.cohort, f.id, f.type, f.date, f.mentor, f.mentee, f.eventName,
+    f.notes, f.screenshot, f.submittedBy, f.createdAt,
+  ];
+  const rows = snapshot.records.map((r) => [
+    snapshot.cohort_name, r.id,
+    r.record_type === "participation" ? copy.participation : labels[r.record_type],
+    r.date, r.mentor, r.mentee, r.event_name, r.notes, r.screenshot_name,
+    r.submitted_by, new Date(r.created_at).toISOString(),
+  ]);
+  return BOM + [header, ...rows].map((row) => row.map(csvCell).join(",")).join("\r\n") + "\r\n";
+}
+
+export function progressExportFileName(cohortName: string, exportedOn: string): string {
+  const safe = cohortName.replace(/[\\/:*?"<>|\s]+/g, "");
+  return `进度记录-${safe}-${exportedOn.replace(/-/g, "")}.csv`;
 }

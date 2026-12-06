@@ -30,6 +30,7 @@ import EditIcon from "@mui/icons-material/Edit";
 import DeleteIcon from "@mui/icons-material/Delete";
 import AddIcon from "@mui/icons-material/Add";
 import UploadFileIcon from "@mui/icons-material/UploadFile";
+import DownloadIcon from "@mui/icons-material/Download";
 import type {
   ParticipationRecord,
   Profile,
@@ -40,9 +41,11 @@ import type {
 } from "@/types/portal";
 import {
   canManageSeasonProgress,
+  canExportSeasonProgress,
   createParticipation,
   deleteParticipation,
   deleteSession,
+  exportSeasonProgress,
   listCohorts,
   listMatches,
   listParticipation,
@@ -75,6 +78,8 @@ import {
   usePagination,
 } from "@/components/portal/TableFilters";
 import { usePortalSession } from "@/components/portal/PortalSessionProvider";
+import { downloadTextFile, localDateStamp } from "@/lib/portal/exportBrowser";
+import { progressExportFileName } from "@/lib/portal/exportMentors";
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -110,7 +115,7 @@ type SessionPerson = Pick<Profile, "id" | "full_name" | "email" | "wechat_number
 };
 
 export default function ProgressPage() {
-  const { currentUser } = usePortalSession();
+  const { currentUser, realUser } = usePortalSession();
   const role = currentUser?.is_admin
     ? "admin"
     : currentUser?.is_volunteer
@@ -134,6 +139,19 @@ export default function ProgressPage() {
     if (!cohortId && availableCohorts.length) setCohortId(availableCohorts[0].id);
   }, [availableCohorts, cohortId]);
 
+  const { data: canExport = false, error: exportPermissionError } = useQuery({
+    queryKey: ["portal", "canExportSeasonProgress", realUser?.id, cohortId],
+    queryFn: () => canExportSeasonProgress(cohortId),
+    enabled: Boolean(realUser && cohortId) && (role === "admin" || role === "volunteer"),
+  });
+  const exportMutation = useMutation({
+    mutationFn: async (selectedCohortId: string) => {
+      const csv = await exportSeasonProgress(selectedCohortId);
+      const cohortName = availableCohorts.find((c) => c.id === selectedCohortId)?.name ?? selectedCohortId;
+      downloadTextFile(progressExportFileName(cohortName, localDateStamp()), csv, "text/csv;charset=utf-8");
+    },
+  });
+
   if (!currentUser) {
     return <Typography color="text.secondary">加载中…</Typography>;
   }
@@ -154,20 +172,46 @@ export default function ProgressPage() {
             : "记录已完成的交流场次，管理师友的交流进度。"}
       </Typography>
 
-      <TextField
-        select
-        size="small"
-        label="项目"
-        value={cohortId}
-        onChange={(e) => setCohortId(e.target.value)}
-        sx={{ mb: 3, minWidth: 240 }}
+      <Stack
+        direction={{ xs: "column", sm: "row" }}
+        spacing={2}
+        alignItems={{ sm: "center" }}
+        sx={{ mb: 3 }}
       >
-        {availableCohorts.map((c) => (
-          <MenuItem key={c.id} value={c.id}>
-            {c.name}
-          </MenuItem>
-        ))}
-      </TextField>
+        <TextField
+          select
+          size="small"
+          label="项目"
+          value={cohortId}
+          onChange={(e) => setCohortId(e.target.value)}
+          sx={{ minWidth: 240 }}
+        >
+          {availableCohorts.map((c) => (
+            <MenuItem key={c.id} value={c.id}>
+              {c.name}
+            </MenuItem>
+          ))}
+        </TextField>
+        {(role === "admin" || role === "volunteer") && canExport && (
+          <Tooltip title={portalCopy.progressExport.hint}>
+            <span>
+              <Button
+                variant="outlined"
+                startIcon={<DownloadIcon />}
+                disabled={exportMutation.isPending || !cohortId}
+                onClick={() => exportMutation.mutate(cohortId)}
+              >
+                {exportMutation.isPending ? portalCopy.progressExport.exporting : portalCopy.progressExport.button}
+              </Button>
+            </span>
+          </Tooltip>
+        )}
+      </Stack>
+      {(role === "admin" || role === "volunteer") && Boolean(exportPermissionError || exportMutation.error) && (
+        <Alert severity="error" sx={{ mb: 2 }}>
+          {(exportPermissionError ?? exportMutation.error)?.message ?? portalCopy.progressExport.failed}
+        </Alert>
+      )}
 
       {cohortId &&
         (role === "mentee" ? (
@@ -460,10 +504,10 @@ function ParticipationRow({
 }: {
   record: ParticipationRecord;
   subtitle?: string;
-  onEdit: () => void;
-  onDelete: () => void;
+  onEdit?: () => void;
+  onDelete?: () => void;
 }) {
-  const { data: signedUrl } = useQuery({
+  const { data: signedUrl, error: screenshotError } = useQuery({
     queryKey: ["portal", "participation-signed-url", record.screenshot_path],
     queryFn: () => getParticipationSignedUrl(record.screenshot_path!),
     enabled: Boolean(record.screenshot_path),
@@ -506,17 +550,22 @@ function ParticipationRow({
             {record.screenshot_name ? ` · ${record.screenshot_name}` : "（无截图）"}
           </Typography>
         </Box>
-        <Tooltip title={filterCopy.edit}>
-          <IconButton aria-label={filterCopy.edit} size="small" onClick={onEdit}>
-            <EditIcon fontSize="small" />
-          </IconButton>
-        </Tooltip>
-        <Tooltip title={filterCopy.confirmDelete}>
-          <IconButton aria-label={filterCopy.confirmDelete} size="small" onClick={onDelete}>
-            <DeleteIcon fontSize="small" />
-          </IconButton>
-        </Tooltip>
+        {onEdit && (
+          <Tooltip title={filterCopy.edit}>
+            <IconButton aria-label={filterCopy.edit} size="small" onClick={onEdit}>
+              <EditIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+        )}
+        {onDelete && (
+          <Tooltip title={filterCopy.confirmDelete}>
+            <IconButton aria-label={filterCopy.confirmDelete} size="small" onClick={onDelete}>
+              <DeleteIcon fontSize="small" />
+            </IconButton>
+          </Tooltip>
+        )}
       </Stack>
+      {screenshotError && <Alert severity="error" sx={{ mt: 1 }}>{screenshotError.message}</Alert>}
     </Paper>
   );
 }
@@ -658,16 +707,16 @@ function StaffView({
     enabled: Boolean(cohortId),
   });
 
-  const { data: sessions } = useQuery({
-    queryKey: ["portal", "sessions", cohortId, isMentor ? currentUser.id : "all"],
+  const { data: sessions, error: sessionsError } = useQuery({
+    queryKey: ["portal", "sessions", cohortId, currentUser.id, role],
     queryFn: () =>
       listSessions(isMentor ? { cohortId, mentorId: currentUser.id } : { cohortId }),
     enabled: Boolean(cohortId),
   });
 
   // Admins, group leads and 人事组 members of this season (0058).
-  const { data: canManage = false } = useQuery({
-    queryKey: ["portal", "canManageSeasonProgress", cohortId],
+  const { data: canManage = false, error: managementError } = useQuery({
+    queryKey: ["portal", "canManageSeasonProgress", currentUser.id, cohortId],
     queryFn: () => canManageSeasonProgress(cohortId),
     enabled: Boolean(cohortId),
   });
@@ -843,6 +892,7 @@ function StaffView({
 
   return (
     <>
+      {managementError && <Alert severity="error" sx={{ mb: 2 }}>{managementError.message}</Alert>}
       <Grid container spacing={3}>
         <Grid size={{ xs: 12, md: 4 }}>
           <Paper sx={{ p: 3, borderRadius: 3 }}>
@@ -954,7 +1004,9 @@ function StaffView({
                 )}
               </FilterRow>
             )}
-            {sessions && sessions.length > 0 && filteredSessions.length === 0 ? (
+            {sessionsError ? (
+              <Alert severity="error">{sessionsError.message}</Alert>
+            ) : sessions && sessions.length > 0 && filteredSessions.length === 0 ? (
               <Alert severity="info">{filterCopy.noMatch}</Alert>
             ) : sessions && sessions.length > 0 ? (
               <>
@@ -1046,8 +1098,8 @@ function StaffView({
       </Grid>
 
       {confirmDelete.dialog}
-      {canManage && (
-        <ManagerParticipationSection cohortId={cohortId} nameOf={nameOf} />
+      {(canManage || role === "volunteer") && (
+        <StaffParticipationSection cohortId={cohortId} nameOf={nameOf} canManage={canManage} userId={currentUser.id} />
       )}
 
       {showActions && (
@@ -1154,19 +1206,23 @@ function EditSessionDialog({
 }
 
 // ---------------------------------------------------------------------------
-// Progress managers (admin, group leads, 人事组): mentees' activity records.
+// Season volunteers read activity records; only progress managers edit them.
 // ---------------------------------------------------------------------------
 
-function ManagerParticipationSection({
+function StaffParticipationSection({
   cohortId,
   nameOf,
+  canManage,
+  userId,
 }: {
   cohortId: string;
   nameOf: (id: string | null) => string;
+  canManage: boolean;
+  userId: string;
 }) {
   const queryClient = useQueryClient();
-  const { data: records } = useQuery({
-    queryKey: ["portal", "participation", cohortId, "all"],
+  const { data: records, error: recordsError, isPending } = useQuery({
+    queryKey: ["portal", "participation", cohortId, userId, "all"],
     queryFn: () => listParticipation({ cohortId }),
   });
   const invalidate = () =>
@@ -1209,7 +1265,7 @@ function ManagerParticipationSection({
         {filterCopy.recordsTitle(filterCopy.counted(filteredRecords.length, records?.length ?? 0))}
       </Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-        {filterCopy.recordsIntro}
+        {canManage ? filterCopy.recordsIntro : filterCopy.recordsReadOnlyIntro}
       </Typography>
       {records && records.length > 0 && (
         <FilterRow>
@@ -1244,7 +1300,11 @@ function ManagerParticipationSection({
           )}
         </FilterRow>
       )}
-      {records && records.length > 0 && filteredRecords.length === 0 ? (
+      {recordsError ? (
+        <Alert severity="error">{recordsError.message}</Alert>
+      ) : isPending ? (
+        <Typography color="text.secondary">{filterCopy.loadingRecords}</Typography>
+      ) : records && records.length > 0 && filteredRecords.length === 0 ? (
         <Alert severity="info">{filterCopy.noMatch}</Alert>
       ) : records && records.length > 0 ? (
         <Grid container spacing={1.5}>
@@ -1253,13 +1313,15 @@ function ManagerParticipationSection({
               <ParticipationRow
                 record={r}
                 subtitle={nameOf(r.mentee_id)}
-                onEdit={() => setEditing(r)}
-                onDelete={() =>
-                  confirmDelete.ask({
-                    message: filterCopy.deleteRecord(r.event_name, nameOf(r.mentee_id)),
-                    warning: filterCopy.deleteWarning,
-                    run: () => deleteMutation.mutateAsync(r.id),
-                  })
+                onEdit={canManage ? () => setEditing(r) : undefined}
+                onDelete={
+                  canManage
+                    ? () => confirmDelete.ask({
+                        message: filterCopy.deleteRecord(r.event_name, nameOf(r.mentee_id)),
+                        warning: filterCopy.deleteWarning,
+                        run: () => deleteMutation.mutateAsync(r.id),
+                      })
+                    : undefined
                 }
               />
             </Grid>
@@ -1270,18 +1332,20 @@ function ManagerParticipationSection({
       )}
       {filteredRecords.length > 0 && <TablePager pagination={recordPage} />}
 
-      {confirmDelete.dialog}
-      <EditParticipationDialog
-        record={editing}
-        allowScreenshot={false}
-        saving={editMutation.isPending}
-        error={editMutation.error}
-        onClose={() => {
-          setEditing(null);
-          editMutation.reset();
-        }}
-        onSave={(edit) => editMutation.mutate(edit)}
-      />
+      {canManage && confirmDelete.dialog}
+      {canManage && (
+        <EditParticipationDialog
+          record={editing}
+          allowScreenshot={false}
+          saving={editMutation.isPending}
+          error={editMutation.error}
+          onClose={() => {
+            setEditing(null);
+            editMutation.reset();
+          }}
+          onSave={(edit) => editMutation.mutate(edit)}
+        />
+      )}
     </Paper>
   );
 }

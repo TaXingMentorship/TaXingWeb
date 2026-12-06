@@ -1,11 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { portalCopy } from "../src/data/portalCopy.ts";
+import { portalCopy, sessionTypeLabels } from "../src/data/portalCopy.ts";
 import {
   buildMentorsCsv,
   canExportMentors,
   csvCell,
   exportFileName,
+  buildProgressCsv,
+  progressExportFileName,
 } from "../src/lib/portal/exportMentors.ts";
 
 const copy = portalCopy.directoryExport;
@@ -123,4 +125,67 @@ test("buildNamesCsv: header + one name per line, escaped", async () => {
   const { buildNamesCsv, namesFileName } = await import("../src/lib/portal/exportMentors.ts");
   assert.equal(buildNamesCsv(["小明", "=x"], "昵称"), "﻿昵称\r\n小明\r\n'=x\r\n");
   assert.equal(namesFileName("2026 秋季", "感谢赠言已完成", "2026-11-01"), "名单-2026秋季-感谢赠言已完成-20261101.csv");
+});
+
+const progressRecord = (extra = {}) => ({
+  id: "s1",
+  record_type: "mentorship",
+  date: "2026-12-05",
+  mentor: "导师",
+  mentee: "学员",
+  event_name: "",
+  notes: "",
+  screenshot_name: "",
+  submitted_by: "志愿者",
+  created_at: "2026-12-05T09:00:00+08:00",
+  ...extra,
+});
+const progressCsv = (records) => buildProgressCsv(
+  { cohort_name: "2026秋季", records }, portalCopy.progressExport, sessionTypeLabels,
+);
+
+test("progress CSV includes every session type and participation, with consistent columns and UTC time", () => {
+  const csv = progressCsv([
+    progressRecord({ mentor: "待激活导师", notes: "完成交流" }),
+    progressRecord({ id: "s2", record_type: "gratitude", notes: "谢谢你" }),
+    progressRecord({
+      id: "p1", record_type: "participation", mentor: "", event_name: "工作坊",
+      screenshot_name: "截图.png", submitted_by: "学员",
+    }),
+  ]);
+  assert.equal(csv.charCodeAt(0), 0xfeff);
+  const lines = csv.slice(1).split("\r\n");
+  assert.equal(lines.length, 5);
+  for (const line of lines.slice(0, -1)) assert.equal(line.split(",").length, 11);
+  assert.ok(lines[1].includes("待激活导师"));
+  assert.ok(lines[1].includes(sessionTypeLabels.mentorship));
+  assert.ok(lines[2].includes(sessionTypeLabels.gratitude));
+  assert.ok(lines[3].includes("活动参与"));
+  assert.ok(lines[3].includes("工作坊"));
+  assert.ok(lines[3].includes("截图.png"));
+  assert.ok(lines[1].endsWith("2026-12-05T01:00:00.000Z"));
+});
+
+test("progress CSV preserves multiline notes and escapes member-written formulas", () => {
+  const csv = progressCsv([progressRecord({ notes: 'one, two\n"three"', mentee: "=SUM(1)" })]);
+  assert.ok(csv.includes('"one, two\n""three"""'));
+  assert.ok(csv.includes("'=SUM(1)"));
+});
+
+test("progress CSV is header-only for an empty season and never truncates at 1,000 rows", () => {
+  assert.equal(progressCsv([]).split("\r\n").length, 2);
+  const csv = progressCsv(Array.from({ length: 1205 }, (_, i) => progressRecord({ id: `s${i}` })));
+  assert.equal(csv.split("\r\n").length, 1207);
+  assert.ok(csv.includes(",s1204,"));
+});
+
+test("progress CSV excludes private fields and uses a safe season filename", () => {
+  const csv = progressCsv([progressRecord({
+    email: "private@example.com", admin_notes: "private-note",
+    screenshot_path: "private/path", screenshot_url: "https://private.example.com",
+  })]);
+  for (const value of ["private@example.com", "private-note", "private/path", "private.example.com"]) {
+    assert.ok(!csv.includes(value));
+  }
+  assert.equal(progressExportFileName("2026 秋/季", "2026-12-05"), "进度记录-2026秋季-20261205.csv");
 });

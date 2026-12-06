@@ -255,6 +255,23 @@ export type ParticipationRecord = {
   created_at: string;
 };
 
+/** Authorized snapshot returned by export_season_progress (0060). */
+export type ProgressExport = {
+  cohort_name: string;
+  records: {
+    id: string;
+    record_type: SessionType | "participation";
+    date: string;
+    mentor: string;
+    mentee: string;
+    event_name: string;
+    notes: string;
+    screenshot_name: string;
+    submitted_by: string;
+    created_at: string;
+  }[];
+};
+
 // --- Volunteers ------------------------------------------------------------
 
 export type VolunteerGroup = {
