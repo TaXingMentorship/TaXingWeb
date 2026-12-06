@@ -280,11 +280,14 @@ export async function listRosterCohorts(): Promise<Cohort[]> {
 
 /** Season-level counts for the volunteer dashboard; the function (0047) enforces admin / season volunteer. */
 export async function getDashboardStats(cohortId: string): Promise<DashboardStats> {
-  const { data, error } = await createClient().rpc("season_dashboard_stats", {
-    p_cohort_id: cohortId,
-  });
-  throwQueryError("读取数据看板", error);
-  return data as DashboardStats;
+  const client = createClient();
+  const [stats, extra] = await Promise.all([
+    client.rpc("season_dashboard_stats", { p_cohort_id: cohortId }),
+    client.rpc("season_dashboard_extra_stats", { p_cohort_id: cohortId }),
+  ]);
+  throwQueryError("读取数据看板", stats.error);
+  throwQueryError("读取数据看板配对与完成情况", extra.error);
+  return { ...stats.data, extra: extra.data } as DashboardStats;
 }
 
 export async function listStaffRoster(cohortId: string): Promise<Profile[]> {
