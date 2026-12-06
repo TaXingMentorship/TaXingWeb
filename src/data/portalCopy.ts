@@ -1074,9 +1074,18 @@ export const portalCopy = {
     mentoring: {
       title: "配对进展",
       paired: "已配对 Mentee",
+      pairGroups: "配对组数",
+      pairGroupsNote: "每位 Mentor 及其 Mentee 算一组，含未激活成员。",
       mentorActive: "已有 Mentee 的 Mentor",
       unpaired: "未配对 Mentee",
       mentorIdle: "还没有 Mentee 的 Mentor",
+    },
+    completion: {
+      title: "活动完成情况",
+      hint: "比例以本季度账号人数为分母，与成员名单的“全部完成”口径一致。",
+      mentor: "Mentor 已完成",
+      mentee: "Mentee 已完成",
+      criteria: "Mentor：至少一条交流记录；Mentee：活动记录和感谢赠言均有记录。",
     },
     board: {
       title: "留言板帖子",

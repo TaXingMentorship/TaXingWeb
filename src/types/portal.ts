@@ -599,5 +599,10 @@ export type DashboardStats = {
     paired_mentees: number;
     mentors_with_mentee: number;
   };
+  extra: {
+    pair_groups: number;
+    completed_mentors: number;
+    completed_mentees: number;
+  };
   board: { posts: number; comments: number };
 };

@@ -425,7 +425,7 @@ function DashboardBody({ stats, showQaGroup }: { stats: DashboardStats; showQaGr
       >
         <DonutFigureCard
           title={copy.mentoring.title}
-          hint={pairingInsight}
+          hint={`${pairingInsight} ${copy.mentoring.pairGroupsNote}`}
           icon={<HandshakeIcon color="action" />}
           ariaLabel={copy.mentoring.paired}
           max={menteeAccounts}
@@ -436,6 +436,7 @@ function DashboardBody({ stats, showQaGroup }: { stats: DashboardStats; showQaGr
           <FigureCell label={copy.mentoring.mentorActive} value={m.mentors_with_mentee} />
           <FigureCell label={copy.mentoring.unpaired} value={unpaired} />
           <FigureCell label={copy.mentoring.mentorIdle} value={mentorIdle} />
+          <FigureCell label={copy.mentoring.pairGroups} value={stats.extra.pair_groups} />
         </DonutFigureCard>
 
         {mentor.expected + mentee.expected === 0 ? (
@@ -503,6 +504,25 @@ function DashboardBody({ stats, showQaGroup }: { stats: DashboardStats; showQaGr
           )}
         </DashCard>
       </Box>
+
+      <DashCard title={copy.completion.title} hint={copy.completion.hint} icon={<CheckCircleOutlineIcon color="action" />}>
+        <Box sx={grid({ xs: "1fr", sm: "1fr 1fr" })}>
+          {([
+            [copy.completion.mentor, stats.extra.completed_mentors, stats.accounts.mentor ?? 0, MENTOR_COLOR],
+            [copy.completion.mentee, stats.extra.completed_mentees, stats.accounts.mentee ?? 0, MENTEE_COLOR],
+          ] as const).map(([label, completed, total, color]) => (
+            <Box key={label} sx={{ p: 1.25, borderRadius: 3, bgcolor: "action.hover", borderLeft: `4px solid ${color}` }}>
+              <Typography variant="body2" color="text.secondary">{label}</Typography>
+              <Typography sx={{ fontSize: { xs: 22, sm: 26 }, fontWeight: 800, lineHeight: 1.3 }}>
+                {completed} / {total} {copy.people} · {percent(completed, total)}
+              </Typography>
+            </Box>
+          ))}
+        </Box>
+        <Typography variant="caption" color="text.secondary" sx={{ mt: 1 }}>
+          {copy.completion.criteria}
+        </Typography>
+      </DashCard>
 
       {/* 4. Row two: activities & interaction, full width. */}
       <Box sx={{ display: "flex", flexDirection: "column", flex: { md: "1 1 auto" }, "& > *": { flexGrow: 1 } }}>
