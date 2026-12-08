@@ -597,8 +597,8 @@ function DashboardBody({
         </Box>
       </Box>
 
-      {/* 3. Cards. Wide screens: pairing, Mentor, Mentee side by side (equal height), the
-          activity cards underneath them, and the tall volunteers card fills the right column. */}
+      {/* 3. Cards. Wide screens: pairing, Mentor, Mentee and volunteers side by side (equal
+          height), then activities and completion across the full width underneath. */}
       <Box
         sx={{
           ...grid({
@@ -688,8 +688,6 @@ function DashboardBody({
         <DashCard
           title={copy.volunteers.title}
           icon={<VolunteerActivismIcon color="action" />}
-          // Wide screens: the right-hand column, spanning both rows.
-          sx={{ gridColumn: { lg: 4 }, gridRow: { lg: "1 / span 2" } }}
         >
           {stats.volunteers.total === 0 ? (
             <Typography color="text.secondary">
@@ -702,21 +700,17 @@ function DashboardBody({
                 flexDirection: "column",
                 alignItems: "center",
                 gap: 1.5,
-                // The card spans two rows on wide screens: fill its height and
-                // share the spare room evenly, so none pools under the legend.
-                flexGrow: 1,
-                justifyContent: { lg: "space-evenly" },
               }}
             >
               <Donut
-                size={220}
-                thickness={24}
+                size={150}
+                thickness={26}
                 slices={volSlices}
                 showValues
                 ariaLabel={copy.volunteers.title}
               >
                 <Typography
-                  sx={{ fontSize: 40, fontWeight: 800, lineHeight: 1 }}
+                  sx={{ fontSize: 30, fontWeight: 800, lineHeight: 1 }}
                 >
                   {stats.volunteers.total}
                 </Typography>
@@ -727,16 +721,14 @@ function DashboardBody({
               {/* The leadership line shares the legend's column, so its label
                   starts where the group labels above it start. */}
               <Box sx={{ maxWidth: "100%" }}>
-                <Box sx={{ "& > div": { py: { lg: 0.5 } } }}>
-                  {volSlices.map((sl, i) => (
-                    <LegendRow
-                      key={i}
-                      color={sl.color}
-                      label={sl.label}
-                      value={`${sl.value} ${copy.people}`}
-                    />
-                  ))}
-                </Box>
+                {volSlices.map((sl, i) => (
+                  <LegendRow
+                    key={i}
+                    color={sl.color}
+                    label={sl.label}
+                    value={`${sl.value} ${copy.people}`}
+                  />
+                ))}
                 {leadership ? (
                   <Box
                     sx={{
@@ -766,11 +758,11 @@ function DashboardBody({
           )}
         </DashCard>
 
-        {/* Second row, under the three ring cards: activities (2×2 tiles) next to completion. */}
+        {/* Second row, full width: activities next to completion. */}
         <Box
           sx={{
             ...grid({ xs: "1fr", md: "1fr 1fr", lg: "3fr 2fr" }),
-            gridColumn: { xs: "1 / -1", lg: "1 / 4" },
+            gridColumn: "1 / -1",
             alignItems: "stretch",
           }}
         >
@@ -782,9 +774,6 @@ function DashboardBody({
             <Box
               sx={{
                 ...grid({ xs: "1fr 1fr", lg: "repeat(4, minmax(0, 1fr))" }),
-                mt: 1.5,
-                flexGrow: 1,
-                alignContent: "center",
               }}
             >
               <CountTile
@@ -802,31 +791,14 @@ function DashboardBody({
                 color={ACTIVITY_COLOR}
               />
               {showQaGroup ? (
-                <Box sx={{ position: "relative", minWidth: 0 }}>
-                  {/* Wide screens: the note floats in the empty strip above the tile, so the
-                      tile keeps the same height and alignment as its neighbours. */}
-                  <Typography
-                    variant="caption"
-                    color="text.secondary"
-                    sx={{
-                      display: "block",
-                      position: { lg: "absolute" },
-                      top: { lg: -19 },
-                      left: { lg: 4 },
-                      mb: { xs: 0.5, lg: 0 },
-                      lineHeight: 1.4,
-                    }}
-                  >
-                    {copy.activities.qaGroupNote}
-                  </Typography>
-                  <CountTile
-                    label={copy.activities.qaGroup}
-                    value={QA_GROUP_SESSIONS_TOTAL}
-                    unit={copy.sessionsUnit}
-                    icon={<QuestionAnswerIcon />}
-                    color={ACTIVITY_COLOR}
-                  />
-                </Box>
+                <CountTile
+                  label={copy.activities.qaGroup}
+                  value={QA_GROUP_SESSIONS_TOTAL}
+                  unit={copy.sessionsUnit}
+                  icon={<QuestionAnswerIcon />}
+                  color={ACTIVITY_COLOR}
+                  note={copy.activities.qaGroupNote}
+                />
               ) : null}
               <CountTile
                 label={copy.board.title}
@@ -844,8 +816,7 @@ function DashboardBody({
           >
             <Box
               sx={{
-                ...grid({ xs: "1fr", sm: "1fr 1fr", md: "1fr 1fr" }),
-                mt: 1.5,
+                ...grid({ xs: "1fr", sm: "1fr 1fr" }),
               }}
             >
               {(
