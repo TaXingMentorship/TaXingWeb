@@ -499,7 +499,8 @@ function DashboardBody({
                 },
               ]}
             >
-              <Typography sx={{ fontSize: 36, fontWeight: 800, lineHeight: 1 }}>
+              {/* Sized to fit "100%" inside the 84px hole of a 108px ring. */}
+              <Typography sx={{ fontSize: 28, fontWeight: 800, lineHeight: 1 }}>
                 {percent(activatedTotal, actualTotal)}
               </Typography>
             </Donut>
@@ -687,6 +688,8 @@ function DashboardBody({
         <DashCard
           title={copy.volunteers.title}
           icon={<VolunteerActivismIcon color="action" />}
+          // Wide screens: the right-hand column, spanning both rows.
+          sx={{ gridColumn: { lg: 4 }, gridRow: { lg: "1 / span 2" } }}
         >
           {stats.volunteers.total === 0 ? (
             <Typography color="text.secondary">
@@ -761,7 +764,7 @@ function DashboardBody({
         <Box
           sx={{
             ...grid({ xs: "1fr", md: "1fr 1fr", lg: "3fr 2fr" }),
-            gridColumn: "1 / -1",
+            gridColumn: { xs: "1 / -1", lg: "1 / 4" },
             alignItems: "stretch",
           }}
         >
