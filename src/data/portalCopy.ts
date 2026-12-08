@@ -1068,7 +1068,7 @@ export const portalCopy = {
       sessionsTotal: (n: number) => `活动场次合计 ${n} 场`,
       roundtable: "圆桌分享会",
       officeHour: "Office Hour",
-      qaGroup: "Mentor 答疑组活动",
+      qaGroup: "Mentor 答疑组",
       qaGroupNote: "由其他文档统计",
     },
     mentoring: {
