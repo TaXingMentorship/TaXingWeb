@@ -249,6 +249,7 @@ export function DashCard({
   title,
   insight,
   hint,
+  hintLines,
   aside,
   icon,
   children,
@@ -258,6 +259,8 @@ export function DashCard({
   /** The takeaway of the card, in one sentence. */
   insight?: string;
   hint?: string;
+  /** Reserve this many caption lines for the hint, so sibling cards line up. */
+  hintLines?: number;
   /** Sits on the title line, pushed to the right. */
   aside?: string;
   icon?: React.ReactNode;
@@ -293,7 +296,12 @@ export function DashCard({
         </Typography>
       ) : null}
       {hint ? (
-        <Typography variant="caption" color="text.secondary" component="p">
+        <Typography
+          variant="caption"
+          color="text.secondary"
+          component="p"
+          sx={hintLines ? { minHeight: `calc(1.66em * ${hintLines})` } : undefined}
+        >
           {hint}
         </Typography>
       ) : null}
