@@ -702,17 +702,21 @@ function DashboardBody({
                 flexDirection: "column",
                 alignItems: "center",
                 gap: 1.5,
+                // The card spans two rows on wide screens: fill its height and
+                // share the spare room evenly, so none pools under the legend.
+                flexGrow: 1,
+                justifyContent: { lg: "space-evenly" },
               }}
             >
               <Donut
-                size={150}
-                thickness={26}
+                size={220}
+                thickness={24}
                 slices={volSlices}
                 showValues
                 ariaLabel={copy.volunteers.title}
               >
                 <Typography
-                  sx={{ fontSize: 30, fontWeight: 800, lineHeight: 1 }}
+                  sx={{ fontSize: 40, fontWeight: 800, lineHeight: 1 }}
                 >
                   {stats.volunteers.total}
                 </Typography>
@@ -723,14 +727,16 @@ function DashboardBody({
               {/* The leadership line shares the legend's column, so its label
                   starts where the group labels above it start. */}
               <Box sx={{ maxWidth: "100%" }}>
-                {volSlices.map((sl, i) => (
-                  <LegendRow
-                    key={i}
-                    color={sl.color}
-                    label={sl.label}
-                    value={`${sl.value} ${copy.people}`}
-                  />
-                ))}
+                <Box sx={{ "& > div": { py: { lg: 0.5 } } }}>
+                  {volSlices.map((sl, i) => (
+                    <LegendRow
+                      key={i}
+                      color={sl.color}
+                      label={sl.label}
+                      value={`${sl.value} ${copy.people}`}
+                    />
+                  ))}
+                </Box>
                 {leadership ? (
                   <Box
                     sx={{
