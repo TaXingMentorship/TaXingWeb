@@ -1968,6 +1968,34 @@ export async function listPendingNameChanges(): Promise<NameChangeRequest[]> {
   return (data ?? []) as NameChangeRequest[];
 }
 
+/** A decided request plus the reviewer's current nickname. */
+export type NameChangeHistoryItem = NameChangeRequest & {
+  reviewer: { full_name: string | null } | null;
+};
+
+export const NAME_CHANGE_HISTORY_PAGE_SIZE = 10;
+
+/**
+ * Admin view: approved or rejected requests, most recently decided first, one
+ * page (0-based) at a time, with the total for the pager.
+ */
+export async function listNameChangeHistory(
+  page: number,
+): Promise<{ items: NameChangeHistoryItem[]; total: number }> {
+  const from = page * NAME_CHANGE_HISTORY_PAGE_SIZE;
+  const { data, error, count } = await createClient()
+    .from("name_change_requests")
+    .select("*, reviewer:profiles!name_change_requests_reviewed_by_fkey(full_name)", {
+      count: "exact",
+    })
+    .neq("status", "pending")
+    .order("reviewed_at", { ascending: false, nullsFirst: false })
+    .order("id", { ascending: true })
+    .range(from, from + NAME_CHANGE_HISTORY_PAGE_SIZE - 1);
+  throwQueryError("读取昵称修改记录", error);
+  return { items: (data ?? []) as NameChangeHistoryItem[], total: count ?? 0 };
+}
+
 export async function requestNameChange(input: {
   requestedName: string;
   reason: string;

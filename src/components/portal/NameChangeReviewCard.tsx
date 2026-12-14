@@ -15,17 +15,24 @@ import Typography from "@mui/material/Typography";
 import type { NameChangeRequest } from "@/types/portal";
 import { reviewNameChange } from "@/lib/portal/store";
 import { portalCopy } from "@/data/portalCopy";
-import { PENDING_NAME_CHANGES_KEY, usePendingNameChanges } from "@/components/portal/useNameChanges";
+import {
+  NAME_CHANGE_HISTORY_KEY,
+  PENDING_NAME_CHANGES_KEY,
+  usePendingNameChanges,
+} from "@/components/portal/useNameChanges";
+import NameChangeHistory from "@/components/portal/NameChangeHistory";
+import { usePortalSession } from "@/components/portal/PortalSessionProvider";
 
 /**
- * Pending nickname requests, shown at the top of 成员名单 and only while there
- * are any. Approving applies the new name; rejecting needs a note, which the
- * requester sees.
+ * Pending nickname requests, shown at the top of 成员名单. Approving applies
+ * the new name; rejecting needs a note, which the requester sees. With nothing
+ * pending only the collapsed 改名记录 link remains (admins only).
  */
 export default function NameChangeReviewCard() {
   const copy = portalCopy.nameChange;
   const queryClient = useQueryClient();
   const { requests } = usePendingNameChanges();
+  const { realUser } = usePortalSession();
 
   const [rejecting, setRejecting] = React.useState<NameChangeRequest | null>(null);
   const [note, setNote] = React.useState("");
@@ -35,12 +42,24 @@ export default function NameChangeReviewCard() {
     onSuccess: () => {
       setRejecting(null);
       queryClient.invalidateQueries({ queryKey: PENDING_NAME_CHANGES_KEY });
-      // An approval changes a name the roster and directory already show.
-      queryClient.invalidateQueries({ queryKey: ["portal", "profiles"] });
+      queryClient.invalidateQueries({ queryKey: NAME_CHANGE_HISTORY_KEY });
+      // An approval changes a name the roster and directory already show, and
+      // 0062 copies it onto the account's claimed invites, which pairs, the
+      // progress pickers and 我的配对小组 display.
+      for (const key of ["profiles", "rosterInvites", "sessionRosterInvites", "myMentorship"]) {
+        queryClient.invalidateQueries({ queryKey: ["portal", key] });
+      }
     },
   });
 
-  if (requests.length === 0) return null;
+  if (!realUser?.is_admin) return null;
+  if (requests.length === 0) {
+    return (
+      <div style={{ marginBottom: 16, marginTop: -8 }}>
+        <NameChangeHistory />
+      </div>
+    );
+  }
 
   const openReject = (request: NameChangeRequest) => {
     setNote("");
@@ -104,6 +123,10 @@ export default function NameChangeReviewCard() {
           </Stack>
         ))}
       </Stack>
+
+      <div style={{ marginTop: 12 }}>
+        <NameChangeHistory />
+      </div>
 
       <Dialog
         open={Boolean(rejecting)}

@@ -1,15 +1,17 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { NameChangeRequest } from "@/types/portal";
 import {
   listMyNameChanges,
+  listNameChangeHistory,
   listPendingNameChanges,
 } from "@/lib/portal/store";
 import { usePortalSession } from "@/components/portal/PortalSessionProvider";
 
 export const MY_NAME_CHANGES_KEY = ["portal", "myNameChanges"] as const;
 export const PENDING_NAME_CHANGES_KEY = ["portal", "pendingNameChanges"] as const;
+export const NAME_CHANGE_HISTORY_KEY = ["portal", "nameChangeHistory"] as const;
 
 /**
  * The signed-in user's nickname requests, shared by 我的资料 and the sidebar
@@ -49,4 +51,21 @@ export function usePendingNameChanges() {
     refetchInterval: 60_000,
   });
   return { ...query, requests: query.data ?? [] };
+}
+
+/** Admin only: one page of decided requests, loaded once the history is opened. */
+export function useNameChangeHistory(enabled: boolean, page: number) {
+  const { realUser } = usePortalSession();
+  const query = useQuery({
+    queryKey: [...NAME_CHANGE_HISTORY_KEY, page],
+    queryFn: () => listNameChangeHistory(page),
+    enabled: enabled && Boolean(realUser?.is_admin),
+    // Keep the current page on screen while the next one loads.
+    placeholderData: keepPreviousData,
+  });
+  return {
+    ...query,
+    items: query.data?.items ?? [],
+    total: query.data?.total ?? 0,
+  };
 }
