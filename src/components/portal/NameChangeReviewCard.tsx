@@ -43,8 +43,12 @@ export default function NameChangeReviewCard() {
       setRejecting(null);
       queryClient.invalidateQueries({ queryKey: PENDING_NAME_CHANGES_KEY });
       queryClient.invalidateQueries({ queryKey: NAME_CHANGE_HISTORY_KEY });
-      // An approval changes a name the roster and directory already show.
-      queryClient.invalidateQueries({ queryKey: ["portal", "profiles"] });
+      // An approval changes a name the roster and directory already show, and
+      // 0062 copies it onto the account's claimed invites, which pairs, the
+      // progress pickers and 我的配对小组 display.
+      for (const key of ["profiles", "rosterInvites", "sessionRosterInvites", "myMentorship"]) {
+        queryClient.invalidateQueries({ queryKey: ["portal", key] });
+      }
     },
   });
 

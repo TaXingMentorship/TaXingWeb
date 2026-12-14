@@ -33,10 +33,13 @@ export default function NameChangeHistory() {
   const { items, total, isLoading, error } = useNameChangeHistory(open, page);
   const pageCount = Math.ceil(total / NAME_CHANGE_HISTORY_PAGE_SIZE);
 
-  // A review elsewhere on the page can shrink the list past the current page.
+  // Reviews only add rows, but deleting a profile cascades to its requests, so
+  // the list can shrink under a later page. Past the end PostgREST answers 416
+  // and the error drops the total, so fall back to the first page on any error.
   React.useEffect(() => {
-    if (pageCount > 0 && page >= pageCount) setPage(pageCount - 1);
-  }, [page, pageCount]);
+    if (error && page > 0) setPage(0);
+    else if (pageCount > 0 && page >= pageCount) setPage(pageCount - 1);
+  }, [error, page, pageCount]);
 
   return (
     <div>
@@ -48,7 +51,7 @@ export default function NameChangeHistory() {
           {isLoading && <CircularProgress size={20} />}
           {error && (
             <Alert severity="error">
-              {error instanceof Error ? error.message : "读取失败。"}
+              {error instanceof Error ? error.message : copy.historyLoadError}
             </Alert>
           )}
           {!isLoading && !error && items.length === 0 && (

@@ -967,6 +967,7 @@ export const portalCopy = {
     historyMeta: (reviewer: string, date: string) => `${reviewer} 审核 · ${date}`,
     historyNotePrefix: "拒绝原因：",
     historyTotal: (total: number) => `共 ${total} 条`,
+    historyLoadError: "读取改名记录失败。",
   },
   requiredTag: "必填",
   requiredFieldError: "请填写后再保存。",
